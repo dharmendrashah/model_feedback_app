@@ -136,7 +136,7 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
         run: |
-          pip install --quiet google-auth requests
+          python3 -m pip install --quiet --break-system-packages google-auth requests
           python3 tool/ci/firebase_distribute.py "dist/yolo-test-${VERSION}.apk" "${VERSION}+${BUILD}"
 
   ios:
@@ -198,7 +198,7 @@ jobs:
             exit 0
           fi
           xcodebuild -exportArchive -archivePath build/ios/archive/Runner.xcarchive -exportOptionsPlist ios/ExportOptionsAdHoc.plist -exportPath build/ios/adhoc
-          pip install --quiet google-auth requests
+          python3 -m pip install --quiet --break-system-packages google-auth requests
           python3 tool/ci/firebase_distribute.py build/ios/adhoc/*.ipa "${VERSION}+${BUILD}"
 
       - uses: actions/upload-artifact@v7
