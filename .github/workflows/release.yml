@@ -59,6 +59,7 @@ jobs:
       BUILD: ${{ needs.version.outputs.build }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      ARM64_ONLY: 'true'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -101,7 +102,7 @@ jobs:
       - run: flutter pub get
 
       - name: Shorebird release
-        run: shorebird release android --flutter-version="$FLUTTER_VERSION" --artifact=apk --dart-define=API_URL="$API_URL"
+        run: shorebird release android --flutter-version="$FLUTTER_VERSION" --artifact=apk --target-platform=android-arm64 --dart-define=API_URL="$API_URL"
 
       - name: Name the APK and AAB
         run: |

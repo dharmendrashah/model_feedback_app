@@ -18,7 +18,7 @@ GitHub Actions ships the app. Two workflows live in `.github/workflows/`.
    - The build number is the commit count, so it only goes up.
    - Nothing is committed back. The tag is the record, and CI rewrites `pubspec.yaml` on the runner only.
 2. **Check.** `flutter analyze` and `flutter test test` must pass.
-3. **Android.** `shorebird release android --artifact=apk` builds the signed APK (and an AAB for Play) and creates the Shorebird release.
+3. **Android.** `shorebird release android --artifact=apk` builds the signed APK (and an AAB for Play) and creates the Shorebird release. CI builds arm64 only (`ARM64_ONLY=true` plus `--target-platform=android-arm64`), which keeps the APK near 52 MB. It runs on every modern phone but not on x86 emulators or 32-bit phones. Local builds keep all ABIs, so the emulator still works.
 4. **iOS.** `shorebird release ios` builds the signed IPA and creates the Shorebird release. It sends the IPA to TestFlight when the App Store Connect key is set.
 5. **Sentry.** `sentry_dart_plugin` creates the release `com.elitale.yolotest@VERSION+BUILD` and uploads the R8 mapping, native symbols and dSYMs. The app reports the same release name.
 6. **Publish.** After the builds pass, CI tags `vX.Y.Z` and creates a GitHub release with the APK and IPA attached.

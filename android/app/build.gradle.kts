@@ -36,6 +36,15 @@ android {
         versionName = flutter.versionName
     }
 
+    // CI sets ARM64_ONLY to keep the 32-bit and x86 plugin libraries (ONNX Runtime) out of the APK. Local builds keep every ABI for emulators.
+    if (System.getenv("ARM64_ONLY") == "true") {
+        packaging {
+            jniLibs {
+                excludes += listOf("lib/x86_64/**", "lib/x86/**", "lib/armeabi-v7a/**")
+            }
+        }
+    }
+
     signingConfigs {
         // Set up android/key.properties (see the README) to sign with the upload key. Without it a release build uses the debug key.
         if (keyProps.containsKey("storeFile")) {
