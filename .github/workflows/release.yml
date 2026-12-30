@@ -171,6 +171,7 @@ jobs:
           certificate-base64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
           certificate-password: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           profile-base64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          adhoc-profile-base64: ${{ secrets.IOS_ADHOC_PROFILE_BASE64 }}
 
       - run: flutter pub get
 
@@ -181,6 +182,24 @@ jobs:
         run: |
           mkdir -p dist
           cp build/ios/ipa/*.ipa "dist/yolo-test-${VERSION}.ipa"
+
+      # A second export of the same archive, signed ad hoc, so Firebase can install it on registered devices. Shorebird patches still match.
+      # A failure warns and keeps the release.
+      - name: Firebase App Distribution (iOS)
+        if: vars.FIREBASE_IOS_APP_ID != ''
+        continue-on-error: true
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
+          ADHOC_PROFILE: ${{ secrets.IOS_ADHOC_PROFILE_BASE64 }}
+        run: |
+          if [ -z "$ADHOC_PROFILE" ]; then
+            echo "No ad hoc profile set, so iOS testers use TestFlight."
+            exit 0
+          fi
+          xcodebuild -exportArchive -archivePath build/ios/archive/Runner.xcarchive -exportOptionsPlist ios/ExportOptionsAdHoc.plist -exportPath build/ios/adhoc
+          pip install --quiet google-auth requests
+          python3 tool/ci/firebase_distribute.py build/ios/adhoc/*.ipa "${VERSION}+${BUILD}"
 
       - uses: actions/upload-artifact@v7
         with:

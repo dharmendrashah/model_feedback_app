@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Upload an APK to Firebase App Distribution and send it to a tester group.
+"""Upload an APK or an ad hoc IPA to Firebase App Distribution and send it to a tester group.
 
-Usage: firebase_distribute.py APK VERSION
+Usage: firebase_distribute.py FILE VERSION
 Environment: FIREBASE_SERVICE_ACCOUNT (the key JSON), FIREBASE_APP_ID, FIREBASE_GROUP (default testers).
 """
 import json
@@ -13,6 +13,7 @@ from google.auth.transport.requests import AuthorizedSession
 from google.oauth2 import service_account
 
 apk, version = sys.argv[1], sys.argv[2]
+content_type = "application/vnd.android.package-archive" if apk.endswith(".apk") else "application/octet-stream"
 app_id = os.environ["FIREBASE_APP_ID"]
 group = os.environ.get("FIREBASE_GROUP", "testers")
 number = app_id.split(":")[1]
@@ -28,7 +29,7 @@ r = s.post(
     headers={
         "X-Goog-Upload-Protocol": "raw",
         "X-Goog-Upload-File-Name": os.path.basename(apk),
-        "Content-Type": "application/vnd.android.package-archive",
+        "Content-Type": content_type,
     },
 )
 r.raise_for_status()

@@ -69,7 +69,7 @@ The first release must come from CI so that Shorebird, Sentry and the installed 
 
 ## Over-the-air installs
 
-The release workflow sends every Android APK to the Firebase App Distribution group `testers`. Add testers by email in the Firebase console, App Distribution, Testers and groups. They get an email with an install link. iOS testers use TestFlight, because App Distribution on iOS needs ad hoc signing with each device registered.
+The release workflow sends every Android APK to the Firebase App Distribution group `testers`. Add testers by email in the Firebase console, App Distribution, Testers and groups. They get an email with an install link. iOS builds also go to App Distribution when the variable `FIREBASE_IOS_APP_ID` and the secret `IOS_ADHOC_PROFILE_BASE64` exist. That IPA is signed ad hoc, so it installs only on iPhones whose UDID sits in the ad hoc profile. Register a UDID in the Apple developer portal, create the profile again with all devices, and replace the secret. Other iPhones use TestFlight.
 
 ## In-app updates
 
