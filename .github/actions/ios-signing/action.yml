@@ -1,0 +1,62 @@
+name: iOS signing
+description: Import the distribution certificate and provisioning profile, switch Runner to manual signing, and write ios/ExportOptions.plist.
+inputs:
+  certificate-base64:
+    description: Base64 of the .p12 distribution certificate
+    required: true
+  certificate-password:
+    description: Password of the .p12 file
+    required: true
+  profile-base64:
+    description: Base64 of the App Store .mobileprovision profile
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CERT_B64: ${{ inputs.certificate-base64 }}
+        CERT_PASSWORD: ${{ inputs.certificate-password }}
+        PROFILE_B64: ${{ inputs.profile-base64 }}
+      run: |
+        set -euo pipefail
+        for v in CERT_B64 CERT_PASSWORD PROFILE_B64; do
+          [ -n "${!v}" ] || { echo "::error::An iOS signing secret is empty. See the README, section CI/CD."; exit 1; }
+        done
+        KEYCHAIN="$RUNNER_TEMP/ci.keychain-db"
+        KEYCHAIN_PASSWORD="$(uuidgen)"
+        security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+        security set-keychain-settings -lut 21600 "$KEYCHAIN"
+        security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+        echo "$CERT_B64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+        security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+        security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+        security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+        rm -f "$RUNNER_TEMP/cert.p12"
+
+        echo "$PROFILE_B64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+        security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+        UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
+        NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")
+        TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
+        BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist" | sed "s/^$TEAM\.//")
+        mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+        cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+
+        python3 tool/ci/ios_manual_signing.py "$TEAM" "$NAME"
+        cat > ios/ExportOptions.plist <<PLIST
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>teamID</key><string>$TEAM</string>
+          <key>signingStyle</key><string>manual</string>
+          <key>signingCertificate</key><string>iPhone Distribution</string>
+          <key>provisioningProfiles</key>
+          <dict><key>$BUNDLE</key><string>$NAME</string></dict>
+          <key>uploadSymbols</key><true/>
+        </dict>
+        </plist>
+        PLIST
+        echo "Signing as team $TEAM with profile '$NAME' for $BUNDLE"
