@@ -64,6 +64,9 @@ Map<String, String> verdictsFor(List<RunView> runs, {List<RunView>? chosen, Stri
 }
 
 /// Which run of the phone the tester is looking at: the test model first, then the stable one.
+/// The run the review screen shows: the test model's when the phone ran one, else the stable model's.
+DeviceRun? shownRun(LocalSub s) => pickRun(s, true) ?? pickRun(s, false);
+
 DeviceRun? pickRun(LocalSub s, bool test) {
   final want = s.runs.where((r) => r.test == test).firstOrNull;
   return want ?? (test ? null : s.runs.firstOrNull);

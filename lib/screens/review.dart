@@ -89,7 +89,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         if (sub == null) return Scaffold(appBar: AppBar(), body: const Center(child: Text('This photo is gone.')));
         final task = context.session.config?.task(sub.task);
         final isText = task?.isText ?? false;
-        final run = pickRun(sub, true);
+        final run = shownRun(sub);
         final p = run?.prediction;
         final flagged = p != null && !isText && task?.flag != null ? assessLoad(p.boxes, task!.flag!) : null;
         final hit = context.session.glove ? 76.0 : 64.0;

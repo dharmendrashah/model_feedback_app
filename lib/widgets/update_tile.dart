@@ -12,9 +12,12 @@ Future<void> startUpdate(Updater u, String? iosLink) async {
     await u.install();
     return;
   }
-  final link = iosLink ?? u.latest?.page;
+  final link = iosLink;
   if (link != null && link.isNotEmpty) await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication).catchError((_) => false);
 }
+
+/// An update is worth showing when this phone can act on it: Android installs the APK, iOS needs a TestFlight link from the server config.
+bool canAct(Updater u, String? iosLink) => u.hasUpdate && (u.canInstallHere || (iosLink != null && iosLink.isNotEmpty));
 
 String updateLine(Updater u) => switch (u.state) {
       UpdateState.checking => 'Checking',
@@ -40,10 +43,10 @@ class UpdateTile extends StatelessWidget {
         return Column(children: [
           ListTile(
             title: const Text('App update', style: TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(u.hasUpdate && u.state != UpdateState.downloading ? 'Version ${u.latest!.version} is out. You have ${s.appVersion}.' : updateLine(u)),
+            subtitle: Text(canAct(u, s.updateUrl) && u.state != UpdateState.downloading ? 'Version ${u.latest!.version} is out. You have ${s.appVersion}.' : updateLine(u)),
             trailing: busy
                 ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                : (u.hasUpdate ? FilledButton(onPressed: () => startUpdate(u, s.updateUrl), child: const Text('Update')) : TextButton(onPressed: u.check, child: const Text('Check'))),
+                : (canAct(u, s.updateUrl) ? FilledButton(onPressed: () => startUpdate(u, s.updateUrl), child: const Text('Update')) : TextButton(onPressed: u.check, child: const Text('Check'))),
           ),
           if (u.state == UpdateState.downloading) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: LinearProgressIndicator(value: u.progress > 0 ? u.progress : null)),
         ]);
@@ -62,7 +65,7 @@ class UpdateBanner extends StatelessWidget {
     return ListenableBuilder(
       listenable: u,
       builder: (context, _) {
-        if (!u.hasUpdate) return const SizedBox.shrink();
+        if (!canAct(u, s.updateUrl)) return const SizedBox.shrink();
         final busy = u.state == UpdateState.downloading;
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
