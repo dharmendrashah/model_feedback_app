@@ -40,8 +40,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fix it'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Erase'));
-    await tester.pumpAndSettle();
     await tester.tapAt(tester.getCenter(find.byType(Image).first));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save feedback'));

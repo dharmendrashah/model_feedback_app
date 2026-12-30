@@ -71,10 +71,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fix it'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Erase'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Add'));
-    await tester.pumpAndSettle();
     final r = tester.getRect(find.byType(Image).first);
     await tester.dragFrom(r.topLeft + Offset(r.width * 0.3, r.height * 0.3), Offset(r.width * 0.3, r.height * 0.2));
     await tester.pumpAndSettle();
