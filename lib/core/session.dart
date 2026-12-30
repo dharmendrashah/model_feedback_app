@@ -81,6 +81,11 @@ class Session extends ChangeNotifier {
   // ----- settings
 
   bool get glove => prefs.getBool('glove') ?? false;
+
+  /// The gesture hint shows under the photo until the reviewer has answered a few photos.
+  bool get editHintDue => (prefs.getInt('answers') ?? 0) < 10;
+
+  Future<void> countAnswer() => prefs.setInt('answers', (prefs.getInt('answers') ?? 0) + 1);
   bool get mobileData => prefs.getBool('mobile_data') ?? true;
   bool get reviewConsent => prefs.getBool('consent_review') ?? false;
   bool get trainingConsent => prefs.getBool('consent_training') ?? false;

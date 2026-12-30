@@ -36,13 +36,12 @@ void main() {
     // A wrong count: erase one box in the editor and save.
     feed(files.skip(2).take(1).toList());
     await tester.tap(takePhoto());
-    await wait(tester, () => find.text('Fix it').evaluate().isNotEmpty);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Fix it'));
+    await wait(tester, () => find.text('Right, next photo').evaluate().isNotEmpty);
     await tester.pumpAndSettle();
     await tester.tapAt(tester.getCenter(find.byType(Image).first));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Save feedback'));
+    expect(find.text('Save fix, next photo'), findsOneWidget, reason: 'an edit turns Right into Save fix');
+    await tester.tap(find.text('Save fix, next photo'));
     await tester.pumpAndSettle();
     await wait(tester, () => repo.subs.first.correction != null);
     final fix = repo.subs.first.correction!.payload;

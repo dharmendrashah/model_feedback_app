@@ -126,7 +126,7 @@ class Repo extends ChangeNotifier {
     unawaited(sync());
   }
 
-  Future<void> verdict(LocalSub s, String value, {String? bundleId}) => addEvent(s, 'verdict', {'value': value, 'bundle_id': ?bundleId});
+  Future<void> verdict(LocalSub s, String value, {String? bundleId, Map<String, int>? stats}) => addEvent(s, 'verdict', {'value': value, 'bundle_id': ?bundleId, 'edit_stats': ?stats});
 
   /// Several verdicts in one batch (Compare). Each is its own event, so a partial send is safe and the retry finishes it.
   Future<void> verdicts(LocalSub s, Map<String, String> byBundle) async {
@@ -139,10 +139,11 @@ class Repo extends ChangeNotifier {
     unawaited(sync());
   }
 
-  Future<void> correct(LocalSub s, {int? count, List<String>? texts, List<Box>? boxes, String? reason, String? note}) => addEvent(s, 'correction', {
+  Future<void> correct(LocalSub s, {int? count, List<String>? texts, List<Box>? boxes, String? reason, String? note, Map<String, int>? stats}) => addEvent(s, 'correction', {
         if (texts != null) 'texts': texts else 'count': boxes?.length ?? count,
         if (boxes != null) 'boxes': [for (final b in boxes) b.toJson()],
         'reason': ?reason,
+        'edit_stats': ?stats,
         if (note != null && note.isNotEmpty) 'note': note,
       });
 

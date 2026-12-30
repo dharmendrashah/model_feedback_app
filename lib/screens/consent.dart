@@ -31,7 +31,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
           if (widget.first) const SizedBox(height: 16),
           const Text('Your photos', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.4)),
           const SizedBox(height: 12),
-          const Text('The app runs the model on your phone and sends each photo, what the model found, and your feedback to the Elitale team. We use them to check the model and to make it better.', style: TextStyle(fontSize: 16, height: 1.45, color: Brand.muted)),
+          const Text('The app runs the model on your phone and sends each photo, what the model found, and your feedback to the Elitale team, with how long you took and how many edits you made. We use them to check the model and to make it better.', style: TextStyle(fontSize: 16, height: 1.45, color: Brand.muted)),
           const SizedBox(height: 22),
           Card(
             child: Column(children: [

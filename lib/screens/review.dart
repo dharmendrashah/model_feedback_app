@@ -3,16 +3,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
 import '../brand/theme.dart';
-import '../core/cfg.dart';
 import '../core/flag.dart';
 import '../core/local.dart';
 import '../core/runs.dart';
 import '../ml/prediction.dart';
 import '../widgets/kit.dart';
-import '../widgets/photo.dart';
-import 'box_editor.dart';
+import 'box_canvas.dart';
+import 'box_edit.dart';
+import 'box_editor.dart' show editHint;
 
-/// The one-screen answer to a photo: what the model found, then "Right" or "Fix".
+/// The one-screen answer to a photo: the photo with what the model found. A tap on the one button says Right.
+/// A reviewer who edits the boxes on the photo turns the button into Save fix, so a fix needs no second screen.
 /// It pops 'next' when the tester answered and the camera should open again.
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({super.key, required this.id, this.loop = true});
@@ -26,40 +27,64 @@ class ReviewScreen extends StatefulWidget {
 
 class _ReviewScreenState extends State<ReviewScreen> {
   bool _saving = false;
+  BoxEdit? _edit;
 
   LocalSub? get _sub => context.repo.byId(widget.id);
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_edit != null) return;
+    final sub = _sub;
+    if (sub == null) return;
+    final task = context.session.config?.task(sub.task);
+    final isText = task?.isText ?? false;
+    final p = shownRun(sub)?.prediction;
+    final start = p == null ? const <Box>[] : (isText ? [for (final r in p.reads) r.box.copyWith(text: r.text)] : p.boxes);
+    _edit = BoxEdit(start: start, classes: task?.classes ?? const [], isText: isText)..addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _edit?.dispose();
+    super.dispose();
+  }
+
   Future<void> _done() async {
+    await context.session.countAnswer();
     if (!mounted) return;
     Navigator.pop(context, widget.loop ? 'next' : 'done');
   }
 
-  Future<void> _right(LocalSub sub, DeviceRun? run) async {
+  Future<void> _right(LocalSub sub, DeviceRun? run, BoxEdit e) async {
     if (_saving) return;
     setState(() => _saving = true);
-    await context.repo.verdict(sub, 'right', bundleId: run?.bundleId);
+    await context.repo.verdict(sub, 'right', bundleId: run?.bundleId, stats: {'secs': e.secs});
     await _done();
   }
 
-  Future<void> _fix(LocalSub sub, TaskCfg? task, DeviceRun? run) async {
-    final isText = task?.isText ?? false;
-    final p = run?.prediction;
-    final start = p == null ? const <Box>[] : (isText ? [for (final r in p.reads) r.box.copyWith(text: r.text)] : p.boxes);
-    final repo = context.repo, glove = context.session.glove, file = context.session.local.photoFile(sub.id);
-    final out = await Navigator.push<List<Box>>(
-      context,
-      MaterialPageRoute<List<Box>>(builder: (_) => BoxEditor(file: file, width: sub.width, height: sub.height, start: start, classes: task?.classes ?? const [], glove: glove, isText: isText, doneLabel: 'Save feedback')),
-    );
-    if (out == null || !mounted) return;
+  Future<void> _fix(LocalSub sub, DeviceRun? run, BoxEdit e) async {
+    if (_saving) return;
     setState(() => _saving = true);
+    final repo = context.repo;
     await repo.verdict(sub, 'wrong', bundleId: run?.bundleId);
-    if (isText) {
-      final marked = out.where((b) => b.text.trim().isNotEmpty).toList();
-      await repo.correct(sub, texts: [for (final b in marked) b.text], boxes: marked);
+    if (e.isText) {
+      final marked = e.boxes.where((b) => b.text.trim().isNotEmpty).toList();
+      await repo.correct(sub, texts: [for (final b in marked) b.text], boxes: marked, stats: e.statsJson);
     } else {
-      await repo.correct(sub, boxes: out);
+      await repo.correct(sub, boxes: e.boxes, stats: e.statsJson);
     }
     await _done();
+  }
+
+  Future<void> _classOfLoad(BoxEdit e) async {
+    final k = await pickClass(context, e.classes, e.cls, 'What is on this load?');
+    if (k != null && mounted) e.setLoadClass(k);
+  }
+
+  Future<void> _leave(bool didPop) async {
+    if (didPop) return;
+    if (await askDiscard(context) && mounted) Navigator.pop(context);
   }
 
   Future<void> _note(LocalSub sub) async {
@@ -86,104 +111,90 @@ class _ReviewScreenState extends State<ReviewScreen> {
       listenable: repo,
       builder: (context, _) {
         final sub = _sub;
-        if (sub == null) return Scaffold(appBar: AppBar(), body: const Center(child: Text('This photo is gone.')));
+        final e = _edit;
+        if (sub == null || e == null) return Scaffold(appBar: AppBar(), body: const Center(child: Text('This photo is gone.')));
         final task = context.session.config?.task(sub.task);
-        final isText = task?.isText ?? false;
+        final isText = e.isText;
         final run = shownRun(sub);
         final p = run?.prediction;
         final flagged = p != null && !isText && task?.flag != null ? assessLoad(p.boxes, task!.flag!) : null;
-        final hit = context.session.glove ? 76.0 : 64.0;
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(isText ? 'Heat number' : 'Count'),
-            leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Stop', onPressed: () => Navigator.pop(context)),
-            actions: [IconButton(icon: const Icon(Icons.edit_note), tooltip: 'Add a note', onPressed: () => _note(sub))],
-          ),
-          body: SafeArea(
-            child: Column(children: [
-              Expanded(
-                child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 12), children: [
-                  PhotoView(
-                    file: context.session.local.photoFile(sub.id),
-                    width: sub.width,
-                    height: sub.height,
-                    boxes: p == null ? const [] : (isText ? [for (final r in p.reads) r.box] : p.boxes),
-                    labels: p == null || !isText ? const [] : [for (final r in p.reads) r.text],
+        final glove = context.session.glove;
+        final hit = glove ? 76.0 : 64.0;
+        final small = glove ? 56.0 : 48.0;
+        final fixing = e.dirty;
+        final texts = [for (final b in e.boxes) if (b.text.trim().isNotEmpty) b.text.trim()];
+        return PopScope(
+          canPop: !e.dirty,
+          onPopInvokedWithResult: (didPop, _) => _leave(didPop),
+          child: Scaffold(
+            appBar: AppBar(
+              leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Stop', onPressed: () => Navigator.maybePop(context)),
+              title: Row(children: [
+                if (!isText) ...[
+                  Text('${e.boxes.length}', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
+                  const SizedBox(width: 10),
+                ],
+                Flexible(child: ClassChip(label: isText ? 'Heat number' : nice(e.cls), extra: e.others, onTap: isText || e.classes.length < 2 ? null : () => _classOfLoad(e))),
+              ]),
+              actions: [
+                if (fixing) ...[
+                  IconButton(onPressed: e.canUndo ? e.undo : null, icon: const Icon(Icons.undo), tooltip: 'Undo', constraints: BoxConstraints(minWidth: small, minHeight: small)),
+                  IconButton(onPressed: e.canRedo ? e.redo : null, icon: const Icon(Icons.redo), tooltip: 'Redo', constraints: BoxConstraints(minWidth: small, minHeight: small)),
+                ] else
+                  IconButton(icon: const Icon(Icons.edit_note), tooltip: 'Add a note', onPressed: () => _note(sub)),
+              ],
+            ),
+            body: SafeArea(
+              child: Column(children: [
+                Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    decoration: BoxDecoration(color: Brand.deep, borderRadius: BorderRadius.circular(18)),
+                    clipBehavior: Clip.antiAlias,
+                    child: BoxCanvas(edit: e, file: context.session.local.photoFile(sub.id), width: sub.width, height: sub.height, glove: glove),
                   ),
-                  const SizedBox(height: 16),
-                  if (p == null)
-                    const Banner2('The model did not run on this photo.', icon: Icons.error_outline, color: Brand.bad)
-                  else if (isText)
-                    _Heat(p)
-                  else
-                    Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Text('${p.count}', style: bigNumber),
-                      const SizedBox(width: 12),
-                      Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_classLine(p), style: const TextStyle(color: Brand.muted, fontSize: 15)))),
-                    ]),
-                  if (run != null) ...[
-                    const SizedBox(height: 8),
-                    Wrap(spacing: 8, children: [Pill('On this phone · ${run.latencyMs} ms', color: Brand.good, icon: Icons.smartphone), if (run.test) const Pill('Test model', color: Brand.warn)]),
-                  ],
-                  if (flagged != null && flagged.flagged) ...[const SizedBox(height: 12), Banner2('Check this load: ${flagged.words}. Count the pieces yourself before you trust the number.', icon: Icons.flag_outlined)],
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-                child: Row(children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: hit,
-                      child: OutlinedButton.icon(
-                        onPressed: _saving ? null : () => _fix(sub, task, run),
-                        icon: const Icon(Icons.edit_outlined),
-                        label: const Text('Fix it', style: TextStyle(fontSize: 17)),
-                        style: OutlinedButton.styleFrom(foregroundColor: Brand.bad, side: const BorderSide(color: Brand.bad, width: 1.5)),
-                      ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (p == null) const Banner2('The model did not run on this photo. Draw the boxes yourself.', icon: Icons.error_outline, color: Brand.bad),
+                    if (isText && p != null)
+                      texts.isEmpty
+                          ? const Text('No heat number found', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Brand.muted))
+                          : Text(texts.join('   '), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: 1, fontFeatures: [FontFeature.tabularFigures()])),
+                    if (run != null) ...[
+                      const SizedBox(height: 6),
+                      Wrap(spacing: 8, runSpacing: 4, children: [
+                        Pill('On this phone · ${run.latencyMs} ms', color: Brand.good, icon: Icons.smartphone),
+                        if (run.test) const Pill('Test model', color: Brand.warn),
+                        if (fixing && !isText && p != null) Pill('Model said ${e.start.length}', color: Brand.muted),
+                      ]),
+                    ],
+                    if (flagged != null && flagged.flagged) ...[const SizedBox(height: 8), Banner2('Check this load: ${flagged.words}. Count the pieces yourself before you trust the number.', icon: Icons.flag_outlined)],
+                    if (context.session.editHintDue) ...[
+                      const SizedBox(height: 6),
+                      Text(editHint(isText), style: const TextStyle(fontSize: 12, height: 1.35, color: Brand.muted)),
+                    ],
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: hit,
+                    child: FilledButton.icon(
+                      onPressed: _saving || (!fixing && run == null) ? null : () => fixing ? _fix(sub, run, e) : _right(sub, run, e),
+                      icon: Icon(fixing ? Icons.save_outlined : Icons.check_circle_outline),
+                      label: Text(fixing ? (widget.loop ? 'Save fix, next photo' : 'Save fix') : (widget.loop ? 'Right, next photo' : 'Right'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      style: FilledButton.styleFrom(backgroundColor: fixing ? Brand.teal : Brand.good),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: SizedBox(
-                      height: hit,
-                      child: FilledButton.icon(
-                        onPressed: _saving || run == null ? null : () => _right(sub, run),
-                        icon: const Icon(Icons.check_circle_outline),
-                        label: Text(widget.loop ? 'Right, next photo' : 'Right', style: const TextStyle(fontSize: 17)),
-                        style: FilledButton.styleFrom(backgroundColor: Brand.good),
-                      ),
-                    ),
-                  ),
-                ]),
-              ),
-            ]),
+                ),
+              ]),
+            ),
           ),
         );
       },
     );
-  }
-
-  String _classLine(Prediction p) {
-    final by = <String, int>{};
-    for (final b in p.boxes) {
-      by[b.cls] = (by[b.cls] ?? 0) + 1;
-    }
-    if (by.isEmpty) return 'found';
-    return by.entries.map((e) => '${e.value} ${e.key.replaceAll('_', ' ')}').join(', ');
-  }
-}
-
-class _Heat extends StatelessWidget {
-  const _Heat(this.p);
-
-  final Prediction p;
-
-  @override
-  Widget build(BuildContext context) {
-    if (p.texts.isEmpty) return const Text('No heat number found', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Brand.muted));
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      for (final t in p.texts) Text(t, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: 1, fontFeatures: [FontFeature.tabularFigures()])),
-    ]);
   }
 }

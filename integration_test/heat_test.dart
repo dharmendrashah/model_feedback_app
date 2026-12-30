@@ -67,9 +67,7 @@ void main() {
     // A wrong read: draw a box and type what it says.
     feed([files[8]]);
     await tester.tap(takePhoto());
-    await wait(tester, () => repo.subs.length == 9 && find.text('Fix it').evaluate().isNotEmpty);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Fix it'));
+    await wait(tester, () => repo.subs.length == 9 && find.text('Right, next photo').evaluate().isNotEmpty);
     await tester.pumpAndSettle();
     final r = tester.getRect(find.byType(Image).first);
     await tester.dragFrom(r.topLeft + Offset(r.width * 0.3, r.height * 0.3), Offset(r.width * 0.3, r.height * 0.2));
@@ -77,7 +75,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '99 123');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Save feedback'));
+    await tester.tap(find.text('Save fix, next photo'));
     await tester.pumpAndSettle();
     await wait(tester, () => repo.subs.first.correction != null);
     final fix = repo.subs.first.correction!.payload;
