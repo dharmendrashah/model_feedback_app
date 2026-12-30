@@ -70,3 +70,14 @@ The first release must come from CI so that Shorebird, Sentry and the installed 
 ## Over-the-air installs
 
 The release workflow sends every Android APK to the Firebase App Distribution group `testers`. Add testers by email in the Firebase console, App Distribution, Testers and groups. They get an email with an install link. iOS testers use TestFlight, because App Distribution on iOS needs ad hoc signing with each device registered.
+
+## In-app updates
+
+The app checks the latest GitHub release when it opens. When the release is newer than the installed version, a banner offers an update. Settings, App update shows the same action.
+
+- Android downloads the APK with a progress bar, checks the size and checksum, and opens the system installer. The tester allows installs from this app once and taps Install on the system sheet. Android never allows a silent install.
+- iOS cannot install itself. The button opens the TestFlight or release link instead.
+- Only a build signed with the CI upload key can update in place. A build signed on a laptop has to be removed and installed again once.
+- Native code changed in this feature, so it ships as a full release and not a Shorebird patch. Testers install that release once by hand. Every later release then arrives through the app.
+- To force old phones to update, set `min_app_version` and `update_url` in the admin config. The Update screen then uses the same installer.
+- `RELEASES_URL` overrides the release source at build time. It must answer like the GitHub latest release call.

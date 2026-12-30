@@ -9,6 +9,10 @@ class Env {
   /// Where the Update screen sends the tester when the server gives no link: the store page or the TestFlight link.
   static const updateUrl = String.fromEnvironment('UPDATE_URL');
 
+  /// The release list the in-app updater reads. It must answer like the GitHub "latest release" call.
+  static const _releases = String.fromEnvironment('RELEASES_URL');
+  static String get releasesUrl => _releases.isNotEmpty ? _releases : 'https://api.github.com/repos/dharmendrashah/model_feedback_app/releases/latest';
+
   /// The URL scheme of invite links that open the app.
   static const scheme = 'elitale-yolo';
 }

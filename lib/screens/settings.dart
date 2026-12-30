@@ -5,6 +5,7 @@ import '../app.dart';
 import '../brand/theme.dart';
 import '../core/env.dart';
 import '../widgets/kit.dart';
+import '../widgets/update_tile.dart';
 import 'bench.dart';
 import 'consent.dart';
 import 'models.dart';
@@ -56,6 +57,8 @@ class SettingsScreen extends StatelessWidget {
           Card(
             child: Column(children: [
               ListTile(onLongPress: () => Sentry.captureException(StateError('Sentry test from Settings'), stackTrace: StackTrace.current), title: const Text('Version'), trailing: Text(s.appVersion, style: const TextStyle(color: Brand.muted))),
+              const Divider(),
+              const UpdateTile(),
               const Divider(),
               ListTile(title: const Text('Phone'), trailing: Text(s.deviceModel, style: const TextStyle(color: Brand.muted))),
               if (Env.apiUrl.startsWith('http://')) ...[const Divider(), ListTile(title: const Text('Server'), subtitle: Text(Env.apiUrl))],

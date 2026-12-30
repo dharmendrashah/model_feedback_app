@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -14,6 +15,7 @@ import 'cfg.dart';
 import 'env.dart';
 import 'local.dart';
 import 'model_store.dart';
+import 'updater.dart';
 
 enum Phase { loading, enrol, consent, ready, revoked, update }
 
@@ -35,6 +37,7 @@ class Session extends ChangeNotifier {
   final Api api;
   final String appVersion, deviceModel, osVersion;
   late final ModelStore models = ModelStore(api, local);
+  late final Updater updater = Updater(appVersion);
 
   Phase phase = Phase.loading;
   AppConfig? config;
@@ -71,6 +74,7 @@ class Session extends ChangeNotifier {
     );
     s = Session._(prefs, secure, local, api, info.version, model, os);
     await s._restore();
+    unawaited(s.updater.check());
     return s;
   }
 
@@ -234,14 +238,7 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool _older(String a, String b) {
-    List<int> p(String s) => s.split('.').map((e) => int.tryParse(e) ?? 0).toList()..addAll([0, 0, 0]);
-    final x = p(a), y = p(b);
-    for (var i = 0; i < 3; i++) {
-      if (x[i] != y[i]) return x[i] < y[i];
-    }
-    return false;
-  }
+  bool _older(String a, String b) => versionOlder(a, b);
 
   /// Models for a task that this phone should run: the config enables device runs and this phone is not on the deny list.
   List<ModelRef> modelsFor(TaskCfg t) => t.deviceEnabled && !t.denyModels.contains(deviceModel) ? t.models : const [];

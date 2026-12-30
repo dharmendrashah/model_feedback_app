@@ -10,6 +10,7 @@ import '../brand/theme.dart';
 import '../core/cfg.dart';
 import '../core/model_store.dart';
 import '../widgets/kit.dart';
+import '../widgets/update_tile.dart';
 import 'history.dart';
 import 'review.dart';
 import 'settings.dart';
@@ -159,6 +160,7 @@ class _TestScreenState extends State<TestScreen> {
                   IconButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SettingsScreen())), icon: const Icon(Icons.tune), tooltip: 'Settings'),
                 ]),
                 const SizedBox(height: 18),
+                const UpdateBanner(),
                 if (s.configNote != null) ...[Banner2(s.configNote!, icon: Icons.cloud_off), const SizedBox(height: 12)],
                 for (final m in s.surveysDue) ...[
                   Banner2('${m.title.isEmpty ? 'The mission' : m.title} is done. Three quick questions?', icon: Icons.rate_review_outlined, color: Brand.teal, action: 'Answer', onAction: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SurveyScreen(mission: m)))),
