@@ -111,6 +111,29 @@ void main() {
     expect(tester.getRect(find.byType(Image)).width, closeTo(w0, 1));
   });
 
+  testWidgets('a tap in an overlap picks the box whose centre is nearest', (tester) async {
+    final out = await open(tester, start: const [
+      Box(cls: 'billet', conf: 1, x: 0.1, y: 0.3, w: 0.3, h: 0.3),
+      Box(cls: 'billet', conf: 1, x: 0.3, y: 0.3, w: 0.3, h: 0.3),
+    ]);
+    await tester.tapAt(at(tester, 0.15, 0.45));
+    await tester.pumpAndSettle();
+    await save(tester);
+    expect(out()!.single.x, closeTo(0.3, 1e-9));
+  });
+
+  testWidgets('twin boxes on one piece can be removed one at a time', (tester) async {
+    final out = await open(tester, start: const [
+      Box(cls: 'billet', conf: 1, x: 0.2, y: 0.2, w: 0.3, h: 0.3),
+      Box(cls: 'billet', conf: 1, x: 0.21, y: 0.21, w: 0.3, h: 0.3),
+    ]);
+    await tester.tapAt(at(tester, 0.36, 0.36));
+    await tester.pumpAndSettle();
+    expect(find.text('1'), findsOneWidget);
+    await save(tester);
+    expect(out()!.length, 1);
+  });
+
   testWidgets('the class chip sets the class of every box', (tester) async {
     final out = await open(tester);
     await tester.tap(find.text('Billet'));

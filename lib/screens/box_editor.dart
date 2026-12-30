@@ -149,18 +149,41 @@ class _BoxEditorState extends State<BoxEditor> {
 
   Offset _clamp01(Offset f) => Offset(f.dx.clamp(0.0, 1.0), f.dy.clamp(0.0, 1.0));
 
+  /// The box under a spot. Where boxes overlap, the one whose centre sits nearest the spot wins, so a tap on a piece picks that piece.
   int? _hit(Offset f) {
     final tx = _reach / (_img.width * _s), ty = _reach / (_img.height * _s);
     int? best;
-    var area = double.infinity;
+    var near = double.infinity;
     for (var i = 0; i < _boxes.length; i++) {
       final b = _boxes[i];
-      if (f.dx >= b.x - tx && f.dx <= b.right + tx && f.dy >= b.y - ty && f.dy <= b.bottom + ty && b.w * b.h < area) {
+      if (f.dx < b.x - tx || f.dx > b.right + tx || f.dy < b.y - ty || f.dy > b.bottom + ty) continue;
+      final dx = (f.dx - (b.x + b.w / 2)) / (b.w <= 0 ? 1 : b.w), dy = (f.dy - (b.y + b.h / 2)) / (b.h <= 0 ? 1 : b.h);
+      final d = dx * dx + dy * dy;
+      if (d < near) {
         best = i;
-        area = b.w * b.h;
+        near = d;
       }
     }
     return best;
+  }
+
+  /// Boxes that cover mostly the same spot are probably one piece counted twice.
+  Set<int> _twins() {
+    final out = <int>{};
+    for (var i = 0; i < _boxes.length; i++) {
+      for (var j = i + 1; j < _boxes.length; j++) {
+        if (_iou(_boxes[i], _boxes[j]) > 0.5) out..add(i)..add(j);
+      }
+    }
+    return out;
+  }
+
+  double _iou(Box a, Box b) {
+    final w = (a.right < b.right ? a.right : b.right) - (a.x > b.x ? a.x : b.x);
+    final h = (a.bottom < b.bottom ? a.bottom : b.bottom) - (a.y > b.y ? a.y : b.y);
+    if (w <= 0 || h <= 0) return 0;
+    final inter = w * h;
+    return inter / (a.w * a.h + b.w * b.h - inter);
   }
 
   /// The size of the middle box, so a tap adds a piece of the right size at any zoom.
@@ -475,7 +498,7 @@ class _BoxEditorState extends State<BoxEditor> {
                           Positioned(left: _o.dx, top: _o.dy, width: _img.width * _s, height: _img.height * _s, child: Image.file(widget.file, fit: BoxFit.fill, cacheWidth: 2400)),
                           Positioned.fill(
                             child: IgnorePointer(
-                              child: CustomPaint(painter: _EditPainter(_boxes, from == null || to == null ? null : Rect.fromPoints(from, to), widget.classes, _o, _s, _img, widget.glove)),
+                              child: CustomPaint(painter: _EditPainter(_boxes, _twins(), from == null || to == null ? null : Rect.fromPoints(from, to), widget.classes, _o, _s, _img, widget.glove)),
                             ),
                           ),
                         ]),
@@ -521,7 +544,7 @@ class _BoxEditorState extends State<BoxEditor> {
 
   String get _hint => widget.isText
       ? 'Tap a box to change what it says. Drag to draw a box around a number.\nSwipe across boxes to erase them. Pinch to zoom.'
-      : 'Tap a box to remove it. Tap empty space to add one. Drag to draw a box.\nSwipe across boxes to erase them. Hold a box to change its class. Pinch to zoom.';
+      : 'Tap a box to remove it. Tap empty space to add one. Drag to draw a box.\nSwipe across boxes to erase them. Hold a box to change its class. Pinch to zoom.\nOrange boxes overlap: tap one to drop the extra.';
 }
 
 class _ClassChip extends StatelessWidget {
@@ -571,9 +594,10 @@ class _Round extends StatelessWidget {
 
 /// Paints in screen space, so the lines keep one width at every zoom.
 class _EditPainter extends CustomPainter {
-  _EditPainter(this.boxes, this.drag, this.classes, this.origin, this.scale, this.img, this.glove);
+  _EditPainter(this.boxes, this.twins, this.drag, this.classes, this.origin, this.scale, this.img, this.glove);
 
   final List<Box> boxes;
+  final Set<int> twins;
   final Rect? drag;
   final List<String> classes;
   final Offset origin;
@@ -587,11 +611,12 @@ class _EditPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final b in boxes) {
+    for (var n = 0; n < boxes.length; n++) {
+      final b = boxes[n];
       final i = classes.indexOf(b.cls);
       final r = _px(b.x, b.y, b.w, b.h);
       final small = r.width < 18;
-      final color = _colors[(i < 0 ? 0 : i) % _colors.length];
+      final color = twins.contains(n) ? const Color(0xFFFF8A3D) : _colors[(i < 0 ? 0 : i) % _colors.length];
       canvas.drawRect(r, Paint()..color = color.withValues(alpha: 0.14));
       canvas.drawRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = (small ? 1.4 : 2.2) * (glove ? 1.3 : 1)..color = color);
       if (b.text.isNotEmpty) {
