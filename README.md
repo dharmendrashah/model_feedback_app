@@ -41,6 +41,8 @@ In the GitHub repository, open Settings, Secrets and variables, Actions.
 | --- | --- | --- | --- |
 | `SHOREBIRD_TOKEN` | secret | releases and patches | Shorebird console, Account, API keys (or a service account key) |
 | `SENTRY_AUTH_TOKEN` | secret | Sentry release | Sentry, Settings, Developer Settings. Scopes `project:releases` and `org:read` |
+| `FIREBASE_SERVICE_ACCOUNT` | secret | Firebase App Distribution | The service account JSON of project `elitale-mobile-app-model-test` |
+| `FIREBASE_APP_ID` | variable | Firebase App Distribution | The Android app ID, `1:443958082902:android:c3a96d94b9ea00e3946af7` |
 | `ANDROID_KEYSTORE_BASE64` | secret | APK signing | `base64 -i upload-keystore.jks \| pbcopy` |
 | `ANDROID_KEYSTORE_PASSWORD` | secret | APK signing | The store password |
 | `ANDROID_KEY_ALIAS` | secret | APK signing | The key alias |
@@ -64,3 +66,7 @@ The first release must come from CI so that Shorebird, Sentry and the installed 
 
 - `tool/ci/next_version.sh` prints the version the next merge would get.
 - `tool/upload_symbols.sh` uploads Sentry symbols from a local build. It reads `SENTRY_AUTH_TOKEN` from `.env`.
+
+## Over-the-air installs
+
+The release workflow sends every Android APK to the Firebase App Distribution group `testers`. Add testers by email in the Firebase console, App Distribution, Testers and groups. They get an email with an install link. iOS testers use TestFlight, because App Distribution on iOS needs ad hoc signing with each device registered.
