@@ -10,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import 'api.dart';
-import 'appcheck.dart';
 import 'cfg.dart';
 import 'env.dart';
 import 'local.dart';
@@ -63,11 +62,9 @@ class Session extends ChangeNotifier {
         os = 'iOS ${i.systemVersion}';
       }
     } catch (_) {}
-    final check = await AppCheck.start();
     late final Session s;
     final api = Api(
       appVersion: info.version,
-      appCheck: check.token,
       onTokens: (t) => s._saveTokens(t),
       onSignedOut: () => s._signedOut(),
       onTooOld: (u) => s._tooOld(u),

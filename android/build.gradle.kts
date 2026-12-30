@@ -19,7 +19,7 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
-// The lintVital release check crashes inside the lint tool on CI (firebase_core) and does not change the APK.
+// The lintVital release check crashed inside the lint tool on CI (a plugin module) and does not change the APK.
 subprojects {
     tasks.configureEach {
         if (name.startsWith("lintVital")) enabled = false

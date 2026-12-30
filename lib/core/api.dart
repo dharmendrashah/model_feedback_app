@@ -33,14 +33,11 @@ class Tokens {
   bool get fresh => DateTime.now().isBefore(expiresAt.subtract(const Duration(minutes: 2)));
 }
 
-typedef AppCheckToken = Future<String?> Function();
-
 /// The phone API (plan D21). It refreshes the access token before it expires and once more on `token_expired`.
 class Api {
-  Api({required this.appVersion, this.appCheck, this.onTokens, this.onSignedOut, this.onTooOld});
+  Api({required this.appVersion, this.onTokens, this.onSignedOut, this.onTooOld});
 
   final String appVersion;
-  final AppCheckToken? appCheck;
   final void Function(Tokens)? onTokens;
   final void Function()? onSignedOut;
   final void Function(String? updateUrl)? onTooOld;
@@ -54,8 +51,6 @@ class Api {
     final h = <String, String>{'X-App-Version': appVersion};
     if (json) h['Content-Type'] = 'application/json';
     if (auth && tokens != null) h['Authorization'] = 'Bearer ${tokens!.access}';
-    final ac = await appCheck?.call();
-    if (ac != null) h['X-Firebase-AppCheck'] = ac;
     return h;
   }
 
