@@ -71,9 +71,9 @@
 		<key>UIStatusBarHidden</key>
 		<false/>
 		<key>NSCameraUsageDescription</key>
-	<string>The camera takes the photo that the model checks.</string>
+	<string>The camera shows what the model sees and takes the photo it checks.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Pick a photo for the model to check.</string>
+	<string>Pick photos from your gallery for the model to check.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

@@ -27,6 +27,17 @@ class PhotoView extends StatelessWidget {
       );
 }
 
+/// Boxes drawn over any picture, such as the live camera. The boxes are fractions of the picture.
+class BoxOverlay extends StatelessWidget {
+  const BoxOverlay({super.key, required this.boxes, this.labels = const []});
+
+  final List<Box> boxes;
+  final List<String> labels;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(child: CustomPaint(painter: _Boxes(boxes, labels)));
+}
+
 class _Boxes extends CustomPainter {
   _Boxes(this.boxes, this.labels);
 

@@ -1,9 +1,7 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../app.dart';
 import '../brand/theme.dart';
@@ -11,8 +9,10 @@ import '../core/cfg.dart';
 import '../core/model_store.dart';
 import '../widgets/kit.dart';
 import '../widgets/update_tile.dart';
+import 'capture.dart';
+import 'gallery.dart';
 import 'history.dart';
-import 'review.dart';
+import 'photo_flow.dart';
 import 'settings.dart';
 import 'survey.dart';
 
@@ -70,67 +70,39 @@ class _TestScreenState extends State<TestScreen> {
     }
   }
 
-  /// One photo from the camera or gallery to the answer. It returns true when the tester wants the next photo.
+  /// One photo from the phone's own camera or picker to the answer. It returns true when the tester wants the next photo.
+  /// Only tests use this path, through [TestScreen.debugPick].
   Future<bool> _one(TaskCfg t, ImageSource src) async {
-    final repo = context.repo, s = context.session;
-    final nav = Navigator.of(context);
     while (true) {
       final f = await _pick(src);
       if (f == null || !mounted) return false;
-      setState(() {
-        _busy = true;
-        _error = null;
-      });
-      try {
-        final shot = await repo.inspect(File(f.path), t, capturePath: src == ImageSource.camera ? 'camera' : 'gallery');
-        final problem = shot.quality.problem(t.minSharpness, t.minBrightness);
-        if (problem != null) {
-          setState(() => _busy = false);
-          final again = await _askRetake(problem);
-          if (!mounted) return false;
-          if (again == null) return false;
-          if (again) continue;
-          setState(() => _busy = true);
-        }
-        final runs = await repo.runModels(t, shot.raster);
-        if (runs.isEmpty) {
-          if (mounted) setState(() => _error = 'The model could not read this photo. Take it again.');
-          return false;
-        }
-        final sub = await repo.keep(t, shot, code: s.newCode(), runs: runs, note: problem);
-        if (!mounted) return false;
-        setState(() => _busy = false);
-        final r = await nav.push<String>(MaterialPageRoute<String>(builder: (_) => ReviewScreen(id: sub.id, loop: src == ImageSource.camera)));
-        return r == 'next';
-      } catch (e, st) {
-        unawaited(Sentry.captureException(e, stackTrace: st));
-        if (mounted) setState(() => _error = 'This photo could not be read. Try another one.');
-        return false;
-      } finally {
-        if (mounted) setState(() => _busy = false);
-      }
+      final end = await answerPhoto(
+        context,
+        t,
+        File(f.path),
+        capturePath: src == ImageSource.camera ? 'camera' : 'gallery',
+        loop: src == ImageSource.camera,
+        onBusy: (b) => mounted ? setState(() => _busy = b) : null,
+        onError: (m) => mounted ? setState(() => _error = m) : null,
+      );
+      if (end == FlowEnd.retake) continue;
+      return end == FlowEnd.next;
     }
   }
 
   Future<void> _go(TaskCfg t, ImageSource src) async {
+    if (TestScreen.debugPick == null) {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(builder: (_) => src == ImageSource.camera ? const CaptureScreen() : GalleryScreen(task: t)),
+      );
+      return;
+    }
     while (mounted) {
       final next = await _one(t, src);
       if (!next || src != ImageSource.camera) break;
     }
   }
-
-  /// True to retake, false to use the photo anyway, null to leave.
-  Future<bool?> _askRetake(String problem) => showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: const Text('Retake this photo?'),
-          content: Text(problem),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Use it anyway')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Retake')),
-          ],
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {
