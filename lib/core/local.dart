@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../ml/prediction.dart';
@@ -201,6 +202,9 @@ class LocalSub {
 class LocalStore {
   LocalStore._(this.root);
 
+  @visibleForTesting
+  LocalStore.at(this.root);
+
   final Directory root;
 
   static Future<LocalStore> open() async {
@@ -217,11 +221,32 @@ class LocalStore {
   Directory modelDir(String artefactId) => Directory('${root.path}/models/$artefactId');
   File get configFile => File('${root.path}/config.json');
 
-  Future<void> save(LocalSub s) async {
-    await subDir(s.id).create(recursive: true);
-    final tmp = File('${subDir(s.id).path}/meta.json.tmp');
+  final _saving = <String, Future<void>>{};
+  final _removed = <String>{};
+
+  /// Saves for one submission run one after another, because a sync and a new answer can overlap and share the temp file.
+  Future<void> save(LocalSub s) {
+    final prev = _saving[s.id] ?? Future<void>.value();
+    final next = prev.catchError((_) {}).then((_) => _write(s));
+    _saving[s.id] = next;
+    return next.whenComplete(() {
+      if (identical(_saving[s.id], next)) _saving.remove(s.id);
+    });
+  }
+
+  Future<void> _write(LocalSub s) async {
+    if (_removed.contains(s.id)) return;
+    final dir = subDir(s.id);
+    await dir.create(recursive: true);
+    final tmp = File('${dir.path}/meta.json.tmp');
     await tmp.writeAsString(jsonEncode(s.toJson()), flush: true);
-    await tmp.rename('${subDir(s.id).path}/meta.json');
+    try {
+      await tmp.rename('${dir.path}/meta.json');
+    } on FileSystemException {
+      if (_removed.contains(s.id)) return;
+      await dir.create(recursive: true);
+      await File('${dir.path}/meta.json').writeAsString(jsonEncode(s.toJson()), flush: true);
+    }
   }
 
   Future<List<LocalSub>> loadAll() async {
@@ -241,6 +266,8 @@ class LocalStore {
   }
 
   Future<void> remove(String id) async {
+    _removed.add(id);
+    await _saving[id]?.catchError((_) {});
     final d = subDir(id);
     if (await d.exists()) await d.delete(recursive: true);
   }
