@@ -65,6 +65,7 @@ The first release must come from CI so that Shorebird, Sentry and the installed 
 ### Run it locally
 
 - `tool/ci/next_version.sh` prints the version the next merge would get.
+- Add `--dart-define=SENTRY_DSN=` to a release build that you install on your own phone. Release builds send events by default, so your test runs would otherwise show up as hangs and watchdog kills.
 - `tool/upload_symbols.sh` uploads Sentry symbols from a local build. It reads `SENTRY_AUTH_TOKEN` from `.env`.
 
 ## Over-the-air installs

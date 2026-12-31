@@ -18,6 +18,8 @@ Future<void> main() async {
       o.dsn = _dsn;
       o.environment = kReleaseMode ? 'production' : 'development';
       o.tracesSampleRate = 0.2;
+      // A cold start on a phone in low power mode takes 2 to 3 seconds. That is not a hang worth a report.
+      o.appHangTimeoutInterval = const Duration(seconds: 4);
       // The photos are the tester's data and stay out of Sentry: no screenshots, no replay, no personal data.
       o.sendDefaultPii = false;
       o.attachScreenshot = false;
