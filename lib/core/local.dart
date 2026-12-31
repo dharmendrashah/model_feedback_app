@@ -101,7 +101,6 @@ class LocalSub {
     this.completed = false,
     this.rejected,
     this.error,
-    this.server,
     this.captureNote,
   }) : events = events ?? [];
 
@@ -114,7 +113,6 @@ class LocalSub {
   bool created, uploaded, completed;
   String? rejected;
   String? error;
-  Map<String, dynamic>? server;
   String? captureNote;
 
   bool get sent => completed && events.every((e) => e.sent);
@@ -165,7 +163,6 @@ class LocalSub {
         completed: j['completed'] == true,
         rejected: j['rejected'] as String?,
         error: j['error'] as String?,
-        server: j['server'] == null ? null : Map<String, dynamic>.from(j['server'] as Map),
         captureNote: j['capture_note'] as String?,
       );
 
@@ -193,7 +190,6 @@ class LocalSub {
         'completed': completed,
         'rejected': rejected,
         'error': error,
-        'server': server,
         'capture_note': captureNote,
       };
 }

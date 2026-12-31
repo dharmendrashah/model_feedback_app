@@ -8,6 +8,7 @@ import '../brand/theme.dart';
 import '../core/cfg.dart';
 import '../core/model_store.dart';
 import '../widgets/kit.dart';
+import '../widgets/model_info.dart';
 import '../widgets/update_tile.dart';
 import 'capture.dart';
 import 'gallery.dart';
@@ -32,6 +33,7 @@ enum _Ready { none, waiting, downloading, failed, ready }
 
 class _TestScreenState extends State<TestScreen> {
   final _picker = ImagePicker();
+  final _scaffold = GlobalKey<ScaffoldState>();
   bool _busy = false;
   String? _error;
 
@@ -116,6 +118,8 @@ class _TestScreenState extends State<TestScreen> {
         final st = t == null ? _Ready.none : _ready(t);
         final today = repo.subs.where((x) => DateTime.tryParse(x.createdAt)?.toLocal().day == DateTime.now().day && DateTime.now().difference(DateTime.tryParse(x.createdAt) ?? DateTime(2000)).inHours < 24).length;
         return Scaffold(
+          key: _scaffold,
+          endDrawer: const SettingsDrawer(),
           body: SafeArea(
             child: RefreshIndicator(
               onRefresh: s.refreshConfig,
@@ -129,7 +133,7 @@ class _TestScreenState extends State<TestScreen> {
                     icon: Badge(isLabelVisible: repo.pending > 0, label: Text('${repo.pending}'), child: const Icon(Icons.history)),
                     tooltip: 'History',
                   ),
-                  IconButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SettingsScreen())), icon: const Icon(Icons.tune), tooltip: 'Settings'),
+                  IconButton(onPressed: () => _scaffold.currentState?.openEndDrawer(), icon: const Icon(Icons.tune), tooltip: 'Settings'),
                 ]),
                 const SizedBox(height: 18),
                 const UpdateBanner(),
@@ -168,6 +172,8 @@ class _TestScreenState extends State<TestScreen> {
                   ),
                   const SizedBox(height: 8),
                   Center(child: TextButton.icon(onPressed: _busy || st != _Ready.ready ? null : () => _go(t, ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Choose from gallery'))),
+                  const SectionTitle('MODELS ON THIS PHONE'),
+                  const ModelInfoList(),
                   const SizedBox(height: 14),
                   Center(child: Text(today == 0 ? 'The model runs on this phone.' : '$today ${today == 1 ? 'photo' : 'photos'} today${repo.pending > 0 ? ', ${repo.pending} waiting to send' : ''}', style: const TextStyle(fontSize: 13, color: Brand.muted))),
                 ],

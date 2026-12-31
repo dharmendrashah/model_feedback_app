@@ -1,41 +1,25 @@
 import '../ml/prediction.dart';
 import 'local.dart';
 
-/// One finished run of a model on a photo, on this phone or on the server.
+/// One finished run of a model on a photo, on this phone.
 class RunView {
-  const RunView({required this.bundleId, required this.onDevice, required this.test, required this.prediction, this.latencyMs});
+  const RunView({required this.bundleId, required this.test, required this.prediction, this.latencyMs});
 
   final String bundleId;
-  final bool onDevice, test;
+  final bool test;
   final Prediction prediction;
   final int? latencyMs;
 
-  String get where => onDevice ? 'On this phone' : 'On the server';
   String get model => test ? 'Test model' : 'Stable model';
 
   /// Two runs have the same result when the counts match and, for a heat number, the texts match too (plan D6).
   String get key => prediction.isText ? 'text:${(prediction.texts.toList()..sort()).join('|')}' : 'count:${prediction.count}';
 }
 
-/// Runs that finished with a result: the phone's own, then the server's. A run that failed or is still waiting has no tab and takes no verdict.
-List<RunView> finishedRuns(LocalSub s) {
-  final out = <RunView>[
-    for (final r in s.runs) RunView(bundleId: r.bundleId, onDevice: true, test: r.test, prediction: r.prediction, latencyMs: r.latencyMs),
-  ];
-  for (final r in ((s.server?['runs'] as List?) ?? const []).cast<Map>()) {
-    if (r['executed_on'] != 'server' || r['state'] != 'succeeded' || r['prediction'] is! Map) continue;
-    final ch = '${r['channel']}';
-    if (ch != 'stable' && ch != 'test') continue;
-    out.add(RunView(
-      bundleId: '${r['bundle_id'] ?? ''}',
-      onDevice: false,
-      test: ch == 'test',
-      prediction: Prediction.fromJson(Map<String, dynamic>.from(r['prediction'] as Map)),
-      latencyMs: (r['latency_ms'] as num?)?.toInt(),
-    ));
-  }
-  return out;
-}
+/// Runs that finished on this phone. A model that did not run has no tab and takes no verdict.
+List<RunView> finishedRuns(LocalSub s) => [
+      for (final r in s.runs) RunView(bundleId: r.bundleId, test: r.test, prediction: r.prediction, latencyMs: r.latencyMs),
+    ];
 
 /// The runs grouped by result. Each group is one tab.
 List<List<RunView>> groupRuns(List<RunView> runs) {

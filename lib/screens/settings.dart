@@ -5,23 +5,35 @@ import '../app.dart';
 import '../brand/theme.dart';
 import '../core/env.dart';
 import '../widgets/kit.dart';
+import '../widgets/model_info.dart';
 import '../widgets/update_tile.dart';
 import 'bench.dart';
 import 'consent.dart';
 import 'models.dart';
 import 'queue.dart';
 
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+/// The settings drawer on the home screen. It opens from the right and starts with the models on this phone.
+class SettingsDrawer extends StatelessWidget {
+  const SettingsDrawer({super.key});
 
   @override
   Widget build(BuildContext context) {
     final s = context.session, repo = context.repo;
     return ListenableBuilder(
       listenable: s,
-      builder: (context, _) => Scaffold(
-        appBar: AppBar(title: const Text('Settings')),
-        body: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
+      builder: (context, _) => Drawer(
+        width: MediaQuery.sizeOf(context).width.clamp(300.0, 420.0) * 0.92,
+        child: SafeArea(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+          Row(children: [
+            const Mark(size: 34),
+            const SizedBox(width: 12),
+            const Expanded(child: Text('Settings', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800))),
+            IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close), tooltip: 'Close'),
+          ]),
+          const SectionTitle('MODELS ON THIS PHONE'),
+          const ModelInfoList(),
+          const SizedBox(height: 8),
           Card(
             child: Column(children: [
               SwitchListTile(value: s.glove, onChanged: s.setGlove, title: const Text('Big buttons', style: TextStyle(fontWeight: FontWeight.w600)), subtitle: const Text('Easier to press with gloves on.')),
@@ -30,7 +42,7 @@ class SettingsScreen extends StatelessWidget {
               const Divider(),
               ListTile(title: const Text('Waiting to send', style: TextStyle(fontWeight: FontWeight.w600)), subtitle: Text(repo.pending == 0 ? 'Everything is sent' : '${repo.pending} waiting'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const QueueScreen()))),
               const Divider(),
-              ListTile(title: const Text('Models', style: TextStyle(fontWeight: FontWeight.w600)), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ModelsScreen()))),
+              ListTile(title: const Text('Download models', style: TextStyle(fontWeight: FontWeight.w600)), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ModelsScreen()))),
               const Divider(),
               ListTile(title: const Text('Device bench', style: TextStyle(fontWeight: FontWeight.w600)), subtitle: const Text('Staff only'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BenchScreen()))),
               const Divider(),
@@ -66,7 +78,8 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           const Center(child: Text('Elitale Softwares Private Limited · elitale.com', style: TextStyle(fontSize: 12, color: Brand.muted))),
-        ]),
+          ]),
+        ),
       ),
     );
   }

@@ -164,7 +164,7 @@ class Repo extends ChangeNotifier {
     notifyListeners();
     try {
       for (final s in List<LocalSub>.from(subs.reversed)) {
-        if (s.sent && s.server != null) continue;
+        if (s.sent) continue;
         try {
           await _push(s);
           s.error = null;
@@ -258,29 +258,6 @@ class Repo extends ChangeNotifier {
       await session.local.save(s);
       notifyListeners();
     }
-    await refreshServer(s);
-  }
-
-  /// Pull what the server made of the photo: its own run and any late result.
-  Future<void> refreshServer(LocalSub s) async {
-    if (!s.created) return;
-    try {
-      s.server = await _api.submission(s.id);
-      await session.local.save(s);
-      notifyListeners();
-    } on ApiError catch (e) {
-      if (e.code == 'not_found') return;
-      rethrow;
-    }
-  }
-
-  /// The server count for the stable run, if the server has made one.
-  int? serverCount(LocalSub s) {
-    final runs = (s.server?['runs'] as List?) ?? const [];
-    for (final r in runs.cast<Map>()) {
-      if (r['executed_on'] == 'server' && r['channel'] == 'stable' && r['state'] == 'succeeded') return (r['prediction'] as Map?)?['count'] as int?;
-    }
-    return s.server?['count'] as int?;
   }
 
   // ----- deleting

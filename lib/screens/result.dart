@@ -129,13 +129,6 @@ class _ResultPageState extends State<_ResultPage> {
   LocalSub get sub => widget.sub;
   bool get isText => widget.task?.isText ?? false;
 
-  @override
-  void initState() {
-    super.initState();
-    final repo = context.getInheritedWidgetOfExactType<Scope>()!.repo;
-    repo.refreshServer(sub).catchError((_) {});
-  }
-
   void _openFix(Prediction? p) {
     _count.text = '${p?.count ?? 0}';
     _texts.text = (p?.texts ?? const []).join('\n');
@@ -188,7 +181,7 @@ class _ResultPageState extends State<_ResultPage> {
   Future<void> _share() async {
     final s = context.session;
     final run = pickRun(sub, _test);
-    final line = isText ? 'Heat number: ${(run?.prediction.texts ?? const []).join(', ')}' : 'Count: ${run?.prediction.count ?? context.repo.serverCount(sub) ?? '-'}';
+    final line = isText ? 'Heat number: ${(run?.prediction.texts ?? const []).join(', ')}' : 'Count: ${run?.prediction.count ?? '-'}';
     await SharePlus.instance.share(ShareParams(text: '$line\nCode ${showCode(sub.code)}', files: [XFile(s.local.photoFile(sub.id).path)]));
   }
 
@@ -255,8 +248,6 @@ class _ResultPageState extends State<_ResultPage> {
     final stable = sub.runs.where((r) => !r.test).firstOrNull, test = sub.runs.where((r) => r.test).firstOrNull;
     final run = _test && test != null ? test : (stable ?? test);
     final p = run?.prediction;
-    final serverN = repo.serverCount(sub);
-    final serverTexts = _serverTexts();
     final verdict = sub.verdictFor(run?.bundleId);
     final nRuns = finishedRuns(sub).length;
     final fix = sub.correction;
@@ -290,18 +281,12 @@ class _ResultPageState extends State<_ResultPage> {
               Pill('On this phone · ${run!.latencyMs} ms', color: Brand.good, icon: Icons.smartphone),
               if (run.test) const Pill('Test model', color: Brand.warn),
             ]),
-          ] else if (serverN != null || serverTexts.isNotEmpty) ...[
-            if (isText) Text(serverTexts.join('\n'), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)) else Text('$serverN', style: bigNumber),
-            const SizedBox(height: 8),
-            const Pill('Server check', color: Brand.teal, icon: Icons.cloud_done_outlined),
           ] else
-            Banner2(sub.state == 'rejected' ? 'The server could not use this photo (${sub.rejected}). Take it again.' : 'No model on this phone, so the server checks the photo. The result shows here when it is ready.', icon: sub.state == 'rejected' ? Icons.error_outline : Icons.hourglass_top, color: sub.state == 'rejected' ? Brand.bad : Brand.muted),
+            Banner2(sub.state == 'rejected' ? 'The photo did not upload (${sub.rejected}). Take it again.' : 'No model ran on this phone for this photo. Open the camera again when the model is ready.', icon: sub.state == 'rejected' ? Icons.error_outline : Icons.hourglass_top, color: sub.state == 'rejected' ? Brand.bad : Brand.muted),
           if (p != null && !isText && widget.task?.flag != null && assessLoad(p.boxes, widget.task!.flag!).flagged) ...[
             const SizedBox(height: 12),
             Banner2('Check this load: ${assessLoad(p.boxes, widget.task!.flag!).words}. Count the pieces yourself before you trust the number.', icon: Icons.flag_outlined),
           ],
-          if (p != null && !isText && serverN != null && serverN != p.count) ...[const SizedBox(height: 12), Banner2('The server counts $serverN. This phone counts ${p.count}.', icon: Icons.compare_arrows, action: 'Compare', onAction: _compare)],
-          if (p != null && isText && serverTexts.isNotEmpty && serverTexts.join('|') != p.texts.join('|')) ...[const SizedBox(height: 12), Banner2('The server reads ${serverTexts.join(', ')}.', icon: Icons.compare_arrows, action: 'Compare', onAction: _compare)],
           if (nRuns > 1) ...[const SizedBox(height: 12), OutlinedButton.icon(onPressed: _compare, icon: const Icon(Icons.compare_arrows), label: Text('Compare $nRuns runs'))],
           const SectionTitle('IS THIS RIGHT?'),
           Row(children: [
@@ -398,16 +383,6 @@ class _ResultPageState extends State<_ResultPage> {
         ]),
       ),
     );
-  }
-
-  List<String> _serverTexts() {
-    final runs = (sub.server?['runs'] as List?) ?? const [];
-    for (final r in runs.cast<Map>()) {
-      if (r['executed_on'] == 'server' && r['channel'] == 'stable' && r['state'] == 'succeeded') {
-        return (((r['prediction'] as Map?)?['texts'] as List?) ?? const []).map((e) => '$e').toList();
-      }
-    }
-    return const [];
   }
 
   String _classLine(Prediction p) {

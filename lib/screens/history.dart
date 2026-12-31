@@ -40,14 +40,14 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.session, repo = context.repo;
+    final s = context.session;
     final run = sub.runs.where((r) => !r.test).firstOrNull ?? sub.runs.firstOrNull;
     final isText = run?.prediction.isText ?? s.config?.task(sub.task)?.isText ?? false;
     final headline = sub.blindOpen
         ? 'Count first'
         : run != null
             ? (isText ? (run.prediction.texts.isEmpty ? 'No heat number' : run.prediction.texts.join(', ')) : '${run.prediction.count}')
-            : (repo.serverCount(sub)?.toString() ?? 'Server check');
+            : 'No result';
     final v = sub.verdict;
     return Card(
       clipBehavior: Clip.antiAlias,

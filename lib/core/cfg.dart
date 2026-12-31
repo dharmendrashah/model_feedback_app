@@ -5,12 +5,15 @@ String _en(dynamic v) => v is Map ? '${v['en'] ?? v.values.firstOrNull ?? ''}' :
 
 /// One model the phone can load: a bundle's device file with the settings to run it.
 class ModelRef {
-  const ModelRef({required this.bundleId, required this.artefactId, required this.format, required this.sha256, required this.bytes, required this.manifest, required this.test});
+  const ModelRef({required this.bundleId, required this.artefactId, required this.format, required this.sha256, required this.bytes, required this.manifest, required this.test, this.name = '', this.releasedAt, this.markedAt});
 
   final String bundleId, artefactId, format, sha256;
   final int bytes;
   final ModelManifest manifest;
   final bool test;
+  /// The bundle name, when the model was released, and when the admin put it on this channel (marked it stable or for test).
+  final String name;
+  final DateTime? releasedAt, markedAt;
 
   String get key => artefactId;
 }
@@ -80,6 +83,9 @@ class TaskCfg {
         bytes: (dev['${p}bytes'] as num?)?.toInt() ?? 0,
         manifest: ModelManifest.fromJson(Map<String, dynamic>.from(dev['${p}manifest'] as Map? ?? const {})),
         test: test,
+        name: '${dev['${p}name'] ?? ''}',
+        releasedAt: DateTime.tryParse('${dev['${p}released_at'] ?? ''}')?.toLocal(),
+        markedAt: DateTime.tryParse('${dev['${p}marked_at'] ?? ''}')?.toLocal(),
       );
     }
 

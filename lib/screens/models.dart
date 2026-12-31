@@ -22,9 +22,9 @@ class ModelsScreen extends StatelessWidget {
           final tasks = s.config?.tasks ?? const <TaskCfg>[];
           final any = tasks.any((t) => t.models.isNotEmpty);
           return ListView(padding: const EdgeInsets.all(20), children: [
-            const Text('The model runs on your phone, so the photo gives a result with no signal. The server checks it again.', style: TextStyle(color: Brand.muted, height: 1.4)),
+            const Text('Every model runs on your phone, so a photo gives a result with no signal.', style: TextStyle(color: Brand.muted, height: 1.4)),
             const SizedBox(height: 16),
-            if (!any) const Banner2('No model is ready for download. The server counts your photos until one is.', icon: Icons.cloud_outlined),
+            if (!any) const Banner2('No model is ready for download. Ask your admin to put one on your cohort.', icon: Icons.cloud_outlined),
             for (final t in tasks)
               for (final m in t.models) ...[_ModelCard(task: t, model: m), const SizedBox(height: 12)],
             const SizedBox(height: 6),
@@ -64,7 +64,7 @@ class _ModelCard extends StatelessWidget {
           Text('${mb(model.bytes)}  ·  ${model.format == 'onnx_pack' ? 'detector and reader' : 'detector'}  ·  input ${model.manifest.imgsz == 640 && task.isText ? '${model.manifest.readerH}x${model.manifest.readerW}' : '${model.manifest.imgsz}'}', style: const TextStyle(fontSize: 13, color: Brand.muted)),
           const SizedBox(height: 12),
           if (denied)
-            const Banner2('The server keeps this model off this phone. The server counts your photos.', icon: Icons.cloud_outlined)
+            const Banner2('This model is switched off for this phone.', icon: Icons.cloud_outlined)
           else if (st == ModelState.downloading) ...[
             ClipRRect(borderRadius: BorderRadius.circular(99), child: LinearProgressIndicator(value: store.progressOf(model) == 0 ? null : store.progressOf(model), minHeight: 8, backgroundColor: Brand.line, color: Brand.teal)),
             const SizedBox(height: 6),

@@ -45,7 +45,6 @@ class _CompareScreenState extends State<CompareScreen> {
         final g = groups[i];
         final p = g.first.prediction;
         final isText = p.isText || (task?.isText ?? false);
-        final pending = ((sub.server?['runs'] as List?) ?? const []).cast<Map>().where((r) => r['executed_on'] == 'server' && (r['state'] == 'queued' || r['state'] == 'running')).length;
         return Scaffold(
           appBar: AppBar(title: const Text('Compare runs')),
           body: SafeArea(
@@ -74,10 +73,9 @@ class _CompareScreenState extends State<CompareScreen> {
                 Text('${p.count}', style: bigNumber),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 6, children: [
-                for (final r in g) Pill('${r.where} · ${r.model}${r.latencyMs == null ? '' : ' · ${r.latencyMs} ms'}', color: r.onDevice ? Brand.good : Brand.teal, icon: r.onDevice ? Icons.smartphone : Icons.cloud_done_outlined),
+                for (final r in g) Pill('${r.model}${r.latencyMs == null ? '' : ' · ${r.latencyMs} ms'}', color: Brand.good, icon: Icons.smartphone),
               ]),
-              if (groups.length == 1) ...[const SizedBox(height: 12), const Banner2('Every run gave the same result.', icon: Icons.check_circle_outline, color: Brand.good)],
-              if (pending > 0) ...[const SizedBox(height: 12), Banner2('$pending more ${pending == 1 ? 'run is' : 'runs are'} still working. Come back to compare them.', icon: Icons.hourglass_top, color: Brand.muted)],
+              if (groups.length == 1) ...[const SizedBox(height: 12), const Banner2('Both models gave the same result.', icon: Icons.check_circle_outline, color: Brand.good)],
               const SectionTitle('PICK THE RIGHT ONE'),
               FilledButton.icon(onPressed: () => _write(sub, verdictsFor(runs, chosen: g)), icon: const Icon(Icons.check_circle_outline), label: const Text('This one is right')),
               const SizedBox(height: 10),
@@ -98,8 +96,6 @@ class _CompareScreenState extends State<CompareScreen> {
   String _tab(List<RunView> g, bool isText) {
     final r = g.first;
     final head = isText ? (r.prediction.texts.isEmpty ? 'No text' : r.prediction.texts.first) : '${r.prediction.count}';
-    final dev = g.any((x) => x.onDevice), srv = g.any((x) => !x.onDevice);
-    final tag = dev && srv ? 'Phone and server' : (dev ? 'Phone' : 'Server');
-    return '$head · $tag';
+    return '$head · ${g.map((x) => x.test ? 'Test' : 'Stable').join(' and ')}';
   }
 }
