@@ -50,6 +50,17 @@ class Engine {
     return Engine._(m, detector, reader);
   }
 
+  /// The pieces a count detector finds in a photo.
+  Future<List<Box>> detect(Raster img) => _detect(img);
+
+  /// What the reader says one crop shows, and how sure it is. The crop is the whole raster.
+  Future<({String text, double conf})> readCrop(Raster crop) async {
+    final m = manifest;
+    final chw = readerInput(crop, 0, 0, crop.width, crop.height, m.readerH, m.readerW);
+    final (data, shape) = await _run(_reader!, chw, [1, 3, m.readerH, m.readerW]);
+    return ctcGreedy(readScores(data, shape), m.charset);
+  }
+
   Future<Prediction> run(Raster img) async => isText ? _runText(img) : _runCount(img);
 
   Future<List<Box>> _detect(Raster img) async {

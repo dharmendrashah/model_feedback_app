@@ -6,6 +6,9 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../app.dart';
 import '../core/cfg.dart';
+import '../core/local.dart';
+import '../ml/heat.dart';
+import 'heat_progress.dart';
 import 'review.dart';
 
 /// How a photo ended: the tester answered and wants the next one, left, or asked to retake it.
@@ -37,7 +40,24 @@ Future<FlowEnd> answerPhoto(
       if (again) return FlowEnd.retake;
       onBusy?.call(true);
     }
-    final runs = await repo.runModels(t, shot.raster);
+    if (t.isText && repo.countModel() == null) {
+      onError?.call('Heat numbers need the Count model on this phone. Open Download models in the settings drawer.');
+      return FlowEnd.stop;
+    }
+    HeatProgress? progress;
+    Route<void>? shown;
+    if (t.isText) {
+      progress = HeatProgress(width: shot.raster.width, height: shot.raster.height);
+      shown = MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => HeatProgressScreen(file: file, progress: progress!));
+      unawaited(nav.push(shown));
+    }
+    final List<DeviceRun> runs;
+    try {
+      runs = await repo.runModels(t, shot.raster, progress: progress);
+      if (shown != null) await Future<void>.delayed(const Duration(milliseconds: 700));
+    } finally {
+      if (shown != null && shown.isActive) nav.removeRoute(shown);
+    }
     if (runs.isEmpty) {
       onError?.call('The model could not read this photo. Take it again.');
       return FlowEnd.stop;

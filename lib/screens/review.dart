@@ -40,7 +40,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final task = context.session.config?.task(sub.task);
     final isText = task?.isText ?? false;
     final p = shownRun(sub)?.prediction;
-    final start = p == null ? const <Box>[] : (isText ? [for (final r in p.reads) r.box.copyWith(text: r.text)] : p.boxes);
+    final start = p == null ? const <Box>[] : (isText ? [for (final r in p.reads) r.box.copyWith(text: r.accepted ? r.text : '')] : p.boxes);
     _edit = BoxEdit(start: start, classes: task?.classes ?? const [], isText: isText)..addListener(() => setState(() {}));
   }
 
@@ -70,7 +70,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     await repo.verdict(sub, 'wrong', bundleId: run?.bundleId);
     if (e.isText) {
       final marked = e.boxes.where((b) => b.text.trim().isNotEmpty).toList();
-      await repo.correct(sub, texts: [for (final b in marked) b.text], boxes: marked, stats: e.statsJson);
+      await repo.correct(sub, texts: [for (final n in numbersOf(marked)) n.key], boxes: marked, stats: e.statsJson);
     } else {
       await repo.correct(sub, boxes: e.boxes, stats: e.statsJson);
     }
@@ -122,7 +122,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         final hit = glove ? 76.0 : 64.0;
         final small = glove ? 56.0 : 48.0;
         final fixing = e.dirty;
-        final texts = [for (final b in e.boxes) if (b.text.trim().isNotEmpty) b.text.trim()];
+        final numbers = numbersOf(e.boxes);
         return PopScope(
           canPop: !e.dirty,
           onPopInvokedWithResult: (didPop, _) => _leave(didPop),
@@ -159,14 +159,22 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (p == null) const Banner2('The model did not run on this photo. Draw the boxes yourself.', icon: Icons.error_outline, color: Brand.bad),
                     if (isText && p != null)
-                      texts.isEmpty
+                      numbers.isEmpty
                           ? const Text('No heat number found', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Brand.muted))
-                          : Text(texts.join('   '), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: 1, fontFeatures: [FontFeature.tabularFigures()])),
+                          : Wrap(spacing: 16, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.end, children: [
+                              for (final n in numbers)
+                                Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                                  Text(n.key, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: 1, fontFeatures: [FontFeature.tabularFigures()])),
+                                  const SizedBox(width: 6),
+                                  Text(n.value == 1 ? '1 piece' : '${n.value} pieces', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Brand.muted)),
+                                ]),
+                            ]),
                     if (run != null) ...[
                       const SizedBox(height: 6),
                       Wrap(spacing: 8, runSpacing: 4, children: [
                         Pill('On this phone · ${run.latencyMs} ms', color: Brand.good, icon: Icons.smartphone),
                         if (run.test) const Pill('Test model', color: Brand.warn),
+                        if (isText && p != null && p.reads.isNotEmpty) Pill('${e.boxes.where((b) => b.text.trim().isNotEmpty).length} of ${e.boxes.length} pieces read', color: Brand.teal, icon: Icons.manage_search),
                         if (fixing && !isText && p != null) Pill('Model said ${e.start.length}', color: Brand.muted),
                       ]),
                     ],
@@ -197,4 +205,18 @@ class _ReviewScreenState extends State<ReviewScreen> {
       },
     );
   }
+}
+
+/// The heat numbers on the boxes with how many pieces say each, the most common first.
+List<MapEntry<String, int>> numbersOf(Iterable<Box> boxes) {
+  final by = <String, int>{};
+  for (final b in boxes) {
+    final t = b.text.trim();
+    if (t.isNotEmpty) by[t] = (by[t] ?? 0) + 1;
+  }
+  return by.entries.toList()
+    ..sort((a, b) {
+      final c = b.value.compareTo(a.value);
+      return c != 0 ? c : a.key.compareTo(b.key);
+    });
 }

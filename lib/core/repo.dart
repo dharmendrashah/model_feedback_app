@@ -8,6 +8,8 @@ import 'package:uuid/uuid.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../ml/decode.dart';
+import '../ml/engine.dart';
+import '../ml/heat.dart';
 import '../ml/prediction.dart';
 import '../ml/quality.dart';
 import '../ml/raster.dart';
@@ -15,6 +17,7 @@ import 'api.dart';
 import 'cfg.dart';
 import 'crc32c.dart';
 import 'local.dart';
+import 'model_store.dart';
 import 'session.dart';
 
 /// A photo that is taken and checked, before the tester keeps it.
@@ -66,15 +69,30 @@ class Repo extends ChangeNotifier {
     return Shot(file: file, raster: r, quality: measure(r, task.sharpnessScale), capturePath: capturePath);
   }
 
+  /// The Count model that finds the pieces for the heat number flow: the stable model of the Count task, when it is on this phone.
+  ModelRef? countModel() {
+    final t = session.config?.task('count');
+    if (t == null) return null;
+    final m = session.modelsFor(t).where((m) => !m.test).firstOrNull;
+    return m != null && session.models.stateOf(m) == ModelState.ready ? m : null;
+  }
+
   /// Run every model this phone holds for the task on the photo. A model that cannot run is skipped, and the server result stands.
-  Future<List<DeviceRun>> runModels(TaskCfg task, Raster r) async {
+  /// A heat number task finds the pieces with the Count model and reads each one, and reports its steps to [progress].
+  Future<List<DeviceRun>> runModels(TaskCfg task, Raster r, {HeatProgress? progress}) async {
     final out = <DeviceRun>[];
+    Engine? counter;
+    if (task.isText) {
+      final c = countModel();
+      counter = c == null ? null : await session.models.engine(c);
+      if (counter == null) return out;
+    }
     for (final m in session.modelsFor(task)) {
       final e = await session.models.engine(m);
       if (e == null) continue;
       final t0 = DateTime.now();
       try {
-        final p = await e.run(r);
+        final p = counter != null && e.isText ? await readHeatNumbers(counter, e, r, progress: progress) : await e.run(r);
         out.add(DeviceRun(bundleId: m.bundleId, artefactId: m.artefactId, sha256: m.sha256, test: m.test, prediction: p, latencyMs: DateTime.now().difference(t0).inMilliseconds));
       } catch (err, st) {
         debugPrint('model ${m.key} failed: $err');

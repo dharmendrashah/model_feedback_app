@@ -137,6 +137,7 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
   /// The model the live picture runs: the test model when the phone holds one, else the stable one, and only when it is ready.
   ModelRef? _liveModel(TaskCfg t) {
     final s = context.session;
+    if (t.isText) return context.repo.countModel();
     final ready = [for (final m in s.modelsFor(t)) if (s.models.stateOf(m) == ModelState.ready) m];
     return ready.where((m) => m.test).firstOrNull ?? ready.firstOrNull;
   }
@@ -383,7 +384,7 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
 
   Widget _liveChip(TaskCfg t) {
     final p = _pred!;
-    final what = t.isText ? (p.texts.isEmpty ? 'No number yet' : p.texts.join(', ')) : '${p.count} found';
+    final what = '${p.count} ${t.isText ? 'pieces to read' : 'found'}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Container(

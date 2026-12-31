@@ -133,3 +133,43 @@ Float32List readerInput(Raster img, int x0, int y0, int cw, int ch, int h, int w
   }
   return out;
 }
+
+/// The part of [src] inside the pixel box, as its own raster.
+Raster cropRaster(Raster src, int x0, int y0, int w, int h) {
+  final out = Uint8List(w * h * 4);
+  for (var y = 0; y < h; y++) {
+    final from = ((y0 + y) * src.width + x0) * 4;
+    out.setRange(y * w * 4, (y + 1) * w * 4, src.rgba, from);
+  }
+  return Raster(w, h, out);
+}
+
+/// [src] turned [turns] quarter turns clockwise.
+Raster rotateRaster(Raster src, int turns) {
+  final t = turns % 4;
+  if (t == 0) return src;
+  final w = src.width, h = src.height;
+  final nw = t == 2 ? w : h, nh = t == 2 ? h : w;
+  final bytes = src.rgba.offsetInBytes % 4 == 0 ? src.rgba : Uint8List.fromList(src.rgba);
+  final from = bytes.buffer.asUint32List(bytes.offsetInBytes, w * h);
+  final out = Uint32List(nw * nh);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final v = from[y * w + x];
+      final int nx, ny;
+      switch (t) {
+        case 1:
+          nx = h - 1 - y;
+          ny = x;
+        case 2:
+          nx = w - 1 - x;
+          ny = h - 1 - y;
+        default:
+          nx = y;
+          ny = w - 1 - x;
+      }
+      out[ny * nw + nx] = v;
+    }
+  }
+  return Raster(nw, nh, out.buffer.asUint8List());
+}
